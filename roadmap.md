@@ -1,4 +1,4 @@
-# Attendance statistics update
-- [x] Calculate course-specific attendance, cutoff exclusions, and 1–20 scores with tests.
-- [x] Redesign the student pane with a class selector and clear student totals.
-- [x] Verify the signed-in statistics flow and save changes.
+# Duplicate student statistics
+- [x] Combine likely student ID and name variations without changing saved check-ins.
+- [x] Test conservative matching and distinct-meeting scoring.
+- [x] Verify combined rows on both course statistics and save changes.

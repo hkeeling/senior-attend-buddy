@@ -11,4 +11,4 @@
 
 - Keep course attendance scoring in the pure `src/lib/attendance-scoring.ts` module and test it independently; cutoff and points rules must not depend on rendering or database access.
 - Statistics reads must paginate in stable order; the database row cap must never silently omit students or meetings.
-- Identify course students by their recorded student ID, including excluded-only check-ins; no enrollment roster exists and names are not unique identifiers.
+- Resolve course student identities in the pure scoring module using recorded IDs plus conservative name corroboration for typos; retain excluded-only students and raw records, since no enrollment roster exists and names alone are not unique identifiers.

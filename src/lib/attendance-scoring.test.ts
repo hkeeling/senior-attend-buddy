@@ -45,4 +45,68 @@ describe("course attendance scoring", () => {
     expect(calculateCourseAttendance(course, sessions, [row, row]).students[0]?.attended).toBe(1);
     expect(calculateCourseAttendance(course, [], [])).toEqual({ className: course, totalMeetings: 0, students: [] });
   });
+
+  const checkIn = (student_id: string, name: string, session_id = "a", checked_in_at = "2026-10-20T17:30:00Z") =>
+    ({ student_id, name, session_id, checked_in_at });
+
+  it("combines ID prefixes and missing leading zeros with name variations", () => {
+    const result = calculateCourseAttendance(course, sessions, [
+      checkIn("@003112367", "Allan Howell"),
+      checkIn("03112367", "Allan Howell", "b", "2026-12-08T18:30:00Z"),
+    ]);
+    expect(result.students).toHaveLength(1);
+    expect(result.students[0]).toMatchObject({ attended: 2, rate: 1, score: 20 });
+  });
+
+  it("combines small ID errors corroborated by full names", () => {
+    const result = calculateCourseAttendance(course, sessions, [
+      checkIn("003103005", "Carlie Bosier"), checkIn("003103006", "carlie bosier"),
+      checkIn("003103305", "Carlie Bosier"), checkIn("00313005", "Carlie Bosier"),
+    ]);
+    expect(result.students).toHaveLength(1);
+    expect(result.students[0]?.attended).toBe(1);
+  });
+
+  it("combines a slight name typo only with a close student ID", () => {
+    const result = calculateCourseAttendance(course, sessions, [
+      checkIn("003110930", "Jaila Walker"), checkIn("03110930", "Jaila Walke"),
+    ]);
+    expect(result.students).toHaveLength(1);
+  });
+
+  it("combines invalid ID entries only with an unambiguous full-name match", () => {
+    expect(calculateCourseAttendance(course, sessions, [
+      checkIn("@03102749", "Camia Bellamy"), checkIn("&", "Camia Bellamy"),
+      checkIn("003135936", "June Mwenda"), checkIn("2023595893", "June Mwenda"),
+    ]).students).toHaveLength(2);
+    expect(calculateCourseAttendance(course, sessions, [
+      checkIn("003111111", "Alex Smith"), checkIn("004999999", "Alex Smith"),
+      checkIn("&", "Alex Smith"),
+    ]).students).toHaveLength(3);
+  });
+
+  it("keeps different students and unsupported name-only guesses separate", () => {
+    expect(calculateCourseAttendance(course, sessions, [
+      checkIn("003111111", "Alex Smith"), checkIn("003111112", "Blair Smith"),
+      checkIn("004999999", "Alex Smith"), checkIn("003111113", "Alex"),
+    ]).students).toHaveLength(4);
+  });
+
+  it("does not transitively merge incompatible IDs through an intermediate typo", () => {
+    expect(calculateCourseAttendance(course, sessions, [
+      checkIn("003111111", "Alex Smith"), checkIn("003112211", "Alex Smith"),
+      checkIn("003112222", "Alex Smith"),
+    ]).students).toHaveLength(2);
+  });
+
+  it("recalculates merged attendance without counting a meeting twice or losing exclusions", () => {
+    const result = calculateCourseAttendance(course, sessions, [
+      checkIn("003112367", "Allan Howell"),
+      checkIn("@03112367", "Allan Howell"),
+      checkIn("03112367", "Allan Howell", "b", "2026-12-08T18:50:00Z"),
+      checkIn("@03112367", "Allan Howell", "other", "2026-12-08T18:30:00Z"),
+    ]);
+    expect(result.students).toHaveLength(1);
+    expect(result.students[0]).toMatchObject({ attended: 1, excluded: 1, rate: 0.5, score: 10 });
+  });
 });
