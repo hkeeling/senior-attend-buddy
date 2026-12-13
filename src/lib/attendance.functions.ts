@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireInstructor } from "@/lib/instructor-auth";
+import { calculateCourseAttendance, type CourseAttendance, type ScoringSession, type ScoringCheckIn } from "@/lib/attendance-scoring";
 
 export interface AttendanceSession {
   id: string;
@@ -288,6 +289,7 @@ export interface TrendPoint {
 }
 
 export interface AttendanceStats {
+  courses: CourseAttendance[];
   totalSessions: number;
   totalStudents: number;
   averagePresent: number;
@@ -310,23 +312,33 @@ export const getAttendanceStats = createServerFn({ method: "GET" })
   .middleware([requireInstructor])
   .handler(async ({ context }) => {
     const { supabase } = context;
-    const { data: sessions, error: sErr } = await supabase
-      .from("sessions")
-      .select("id, opened_at")
-      .order("opened_at", { ascending: true });
-    if (sErr) throw new Error(sErr.message);
-    const { data: checkIns, error: cErr } = await supabase
-      .from("check_ins")
-      .select("session_id, name, student_id, checked_in_at");
-    if (cErr) throw new Error(cErr.message);
-
-    const sessionList = (sessions ?? []) as { id: string; opened_at: string }[];
-    const rows = (checkIns ?? []) as {
-      session_id: string;
-      name: string;
-      student_id: string;
-      checked_in_at: string;
-    }[];
+    // Read all pages: the database's default 1,000-row cap can silently omit students.
+    const [sessionList, rows] = await Promise.all([
+      (async () => {
+        const result: ScoringSession[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await supabase.from("sessions")
+            .select("id, class_name, opened_at, closed_at")
+            .order("opened_at", { ascending: true }).order("id")
+            .range(offset, offset + 999);
+          if (error) throw new Error(error.message);
+          result.push(...(data ?? []));
+          if (!data || data.length < 1000) return result;
+        }
+      })(),
+      (async () => {
+        const result: ScoringCheckIn[] = [];
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await supabase.from("check_ins")
+            .select("session_id, name, student_id, checked_in_at")
+            .order("checked_in_at", { ascending: true }).order("id")
+            .range(offset, offset + 999);
+          if (error) throw new Error(error.message);
+          result.push(...(data ?? []));
+          if (!data || data.length < 1000) return result;
+        }
+      })(),
+    ]);
 
     const perSession = new Map<string, number>();
     const students = new Map<
@@ -361,8 +373,7 @@ export const getAttendanceStats = createServerFn({ method: "GET" })
         lastAttended: v.last,
         missedSessions: sessionList
           .filter((s) => !v.sessions.has(s.id))
-          .map((s) => sessionDateById.get(s.id)!)
-          .filter(Boolean),
+          .map((s) => sessionDateById.get(s.id) ?? s.opened_at),
       }))
       .sort((a, b) => b.attended - a.attended || a.name.localeCompare(b.name));
 
@@ -387,6 +398,7 @@ export const getAttendanceStats = createServerFn({ method: "GET" })
 
     const totalPresent = rows.length;
     return {
+      courses: CLASS_OPTIONS.map((course) => calculateCourseAttendance(course.name, sessionList, rows)),
       totalSessions,
       totalStudents: studentStats.length,
       averagePresent: totalSessions ? totalPresent / totalSessions : 0,

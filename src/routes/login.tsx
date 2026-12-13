@@ -15,6 +15,11 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       { title: "Instructor Sign-In — Course Attendance" },
+      { name: "description", content: "Sign in or create an instructor account for Senior Project course attendance." },
+      { property: "og:title", content: "Instructor Sign-In — Course Attendance" },
+      { property: "og:description", content: "Access your Senior Project attendance dashboard with an instructor account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),

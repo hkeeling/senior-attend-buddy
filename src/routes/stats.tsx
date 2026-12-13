@@ -11,8 +11,10 @@ import {
   YAxis,
 } from "recharts";
 import { SignOutButton } from "@/components/sign-out-button";
-import { getAttendanceStats } from "@/lib/attendance.functions";
+import { CLASS_OPTIONS, getAttendanceStats } from "@/lib/attendance.functions";
 import { requireSignedIn } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const statsQuery = queryOptions({
   queryKey: ["attendance-stats"],
@@ -25,16 +27,16 @@ export const Route = createFileRoute("/stats")({
   beforeLoad: ({ location }) => requireSignedIn(location),
   head: () => ({
     meta: [
-      { title: "Attendance Stats — Senior Project 1" },
+      { title: "Attendance Stats & Scores — Senior Project Attendance" },
       {
         name: "description",
         content:
-          "See who attended how many times and how class attendance trends by date or week.",
+          "View course-specific attendance percentages, 20-point scores, and attendance trends by date or week.",
       },
-      { property: "og:title", content: "Attendance Stats — Senior Project 1" },
+      { property: "og:title", content: "Attendance Stats & Scores — Senior Project Attendance" },
       {
         property: "og:description",
-        content: "Per-student attendance totals and weekly trends for Senior Project 1.",
+        content: "Course-specific student attendance percentages, 20-point scores, and weekly trends.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -46,7 +48,7 @@ export const Route = createFileRoute("/stats")({
 
 function formatDay(key: string) {
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(y!, (m ?? 1) - 1, d ?? 1).toLocaleDateString([], {
+  return new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1).toLocaleDateString([], {
     month: "short",
     day: "numeric",
   });
@@ -59,6 +61,8 @@ function pct(n: number) {
 function StatsPage() {
   const { data } = useSuspenseQuery(statsQuery);
   const [mode, setMode] = useState<"date" | "week">("date");
+  const [className, setClassName] = useState<string>(CLASS_OPTIONS[0].name);
+  const course = data.courses.find((c) => c.className === className);
 
   const points = (mode === "date" ? data.byDate : data.byWeek).map((p) => ({
     ...p,
@@ -107,8 +111,11 @@ function StatsPage() {
             </h2>
             <div className="flex rounded-xl border border-border p-1">
               {(["date", "week"] as const).map((m) => (
-                <button
+                <Button
                   key={m}
+                  size="sm"
+                  variant={mode === m ? "default" : "ghost"}
+                  aria-pressed={mode === m}
                   onClick={() => setMode(m)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     mode === m
@@ -117,7 +124,7 @@ function StatsPage() {
                   }`}
                 >
                   {m === "date" ? "By date" : "By week"}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -165,53 +172,61 @@ function StatsPage() {
           )}
         </section>
 
-        <section className="mt-8 rounded-2xl border border-border bg-card">
-          <div className="border-b border-border px-5 py-3.5">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-foreground">
-              Who attended how often
-            </h2>
+        <section className="mt-8 border-t border-border pt-6" aria-labelledby="student-attendance-heading">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="student-attendance-heading" className="font-display text-lg font-semibold text-primary">
+                Who attended how often
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {course?.students.length ?? 0} students · {course?.totalMeetings ?? 0} completed meetings
+              </p>
+            </div>
+            <div className="w-full sm:w-80">
+              <label id="stats-class-label" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Class</label>
+              <Select value={className} onValueChange={setClassName}>
+                <SelectTrigger aria-labelledby="stats-class-label" className="bg-card"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CLASS_OPTIONS.map((c) => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          {data.students.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-              No check-ins recorded yet.
-            </p>
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-l-4 border-primary bg-secondary px-4 py-3 text-xs text-secondary-foreground">
+            <span>Attendance cutoff: 1:40 PM Eastern</span>
+            <span>Score: percentage × 20, rounded · minimum 1 point</span>
+            <span>Open meetings not yet scored</span>
+          </div>
+          {!course?.students.length ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">No students recorded for this class yet.</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {data.students.map((s) => (
-                <li
-                  key={s.studentId}
-                  className="flex flex-wrap items-center gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {s.name}
-                    </p>
-                    <p className="truncate font-mono text-xs text-muted-foreground">
-                      {s.studentId}
-                      {s.lastAttended ? (
-                        <span className="font-sans">
-                          {" "}
-                          · last{" "}
-                          {new Date(s.lastAttended).toLocaleDateString([], {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
-                  <div className="hidden h-2 w-40 overflow-hidden rounded-full bg-accent sm:block">
-                    <div
-                      className="h-full rounded-full bg-primary"
-                      style={{ width: pct(s.rate) }}
-                    />
-                  </div>
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                    {s.attended}/{data.totalSessions} · {pct(s.rate)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[570px] text-sm" aria-label="Student attendance scores">
+                <thead className="border-b border-border bg-muted text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="px-3 py-3 font-semibold">Student</th>
+                    <th scope="col" className="px-3 py-3 text-right font-semibold">Meetings attended</th>
+                    <th scope="col" className="px-3 py-3 text-right font-semibold">After cutoff</th>
+                    <th scope="col" className="px-3 py-3 text-right font-semibold">Attendance</th>
+                    <th scope="col" className="px-3 py-3 text-right font-semibold">Points</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {course.students.map((student) => (
+                    <tr key={student.studentId} className="hover:bg-accent/30">
+                      <th scope="row" className="max-w-72 px-3 py-3 text-left font-normal">
+                        <p className="break-words font-medium text-foreground">{student.name}</p>
+                        <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{student.studentId}</p>
+                      </th>
+                      <td className="px-3 py-3 text-right font-mono text-muted-foreground">{student.attended}/{course.totalMeetings}</td>
+                      <td className="px-3 py-3 text-right font-mono text-muted-foreground">{student.excluded}</td>
+                      <td className="px-3 py-3 text-right font-mono font-semibold text-primary">{pct(student.rate)}</td>
+                      <td className="px-3 py-3 text-right"><span className="inline-block min-w-16 rounded-md bg-accent px-2 py-1 font-mono font-semibold text-primary">{student.score}/20</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </main>

@@ -26,6 +26,11 @@ export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
       { title: "Manage Instructors — Course Attendance" },
+      { name: "description", content: "Manage registered instructor access for Senior Project course attendance." },
+      { property: "og:title", content: "Manage Instructors — Course Attendance" },
+      { property: "og:description", content: "Securely grant or revoke access to course attendance reports and sessions." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),
