@@ -24,6 +24,7 @@ export type Database = {
           session_id: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           checked_in_at?: string
           comment?: string | null
@@ -58,6 +59,7 @@ export type Database = {
           display_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string
@@ -78,6 +80,7 @@ export type Database = {
           id: string
           opened_at: string
         }
+        ComputedFields: never
         Insert: {
           class_name?: string
           closed_at?: string | null
@@ -100,6 +103,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: string
@@ -117,7 +121,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_instructor: { Args: never; Returns: boolean }
+      is_instructor: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
