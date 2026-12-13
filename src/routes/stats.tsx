@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { SignOutButton } from "@/components/sign-out-button";
+import { AttendancePdfButton } from "@/components/attendance-pdf-button";
 import { CLASS_OPTIONS, getAttendanceStats } from "@/lib/attendance.functions";
 import { requireSignedIn } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -182,7 +183,8 @@ function StatsPage() {
                 {course?.students.length ?? 0} students · {course?.totalMeetings ?? 0} completed meetings
               </p>
             </div>
-            <div className="w-full sm:w-80">
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+              <div className="w-full sm:w-80">
               <label id="stats-class-label" className="mb-1.5 block text-xs font-semibold text-muted-foreground">Class</label>
               <Select value={className} onValueChange={setClassName}>
                 <SelectTrigger aria-labelledby="stats-class-label" className="bg-card"><SelectValue /></SelectTrigger>
@@ -190,6 +192,8 @@ function StatsPage() {
                   {CLASS_OPTIONS.map((c) => <SelectItem key={c.code} value={c.name}>{c.name}</SelectItem>)}
                 </SelectContent>
               </Select>
+              </div>
+              <AttendancePdfButton course={course} />
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-l-4 border-primary bg-secondary px-4 py-3 text-xs text-secondary-foreground">
